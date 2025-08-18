@@ -1,0 +1,57 @@
+### Seed admin user
+POST http://localhost:8080/api/v1/auth/seed-admin
+Content-Type: application/json
+
+### Login (Authentication0
+
+POST http://localhost:8080/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+# Replace {{jwt_token}} with the token from the login response
+
+### Create user (Admin only)
+POST http://localhost:8080/api/v1/users/create
+Content-Type: application/json
+Authorization: Bearer {{jwt_token}}
+
+{
+  "username": "user1",
+  "password": "password1",
+  "email": "ex@gmail.com",
+  "role": "uploader"
+}
+
+
+### Get All Customers
+POST http://localhost:8080/api/v1/customers/validate
+Authorization: Bearer {{jwt_token}}
+
+###
+
+### Calculate Ratings for All Customers
+POST http://localhost:8080/api/v1/customers/ratings
+Authorization: Bearer {{jwt_token}}
+
+###
+
+### Get Customer Rating by Customer ID
+GET http://localhost:8080/api/v1/customers/ratings/{{customerId}}
+Authorization: Bearer {{jwt_token}}
+
+###
+
+### Get Validation Results for a Batch
+GET http://localhost:8080/api/v1/customers/validation/{{batchId}}
+Authorization: Bearer {{jwt_token}}
+
+### Logout
+POST http://localhost:8080/api/v1/auth/logout
+Authorization: Bearer {{jwt_token}}
+### Refresh Token
+POST http://localhost:8080/api/v1/auth/refresh-token
+Authorization: Bearer {{jwt_token}}

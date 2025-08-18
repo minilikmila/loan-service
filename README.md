@@ -98,6 +98,11 @@ The Salary Advance Loan Service enables organizations to validate customer data,
 - Endpoints marked with ✅ require a valid JWT token in the `Authorization: Bearer <token>` header.
 - Role-based access: `admin` users have full access, `uploader` users are limited
 
+## API Testing
+
+- Use the `request.http` file with [VS Code REST Client](https://marketplace.visualstudio.com/items?itemName=humao.rest-client) or JetBrains HTTP Client to test endpoints.
+- Example requests for the provided endpoints are included.
+
 ## 🚀 Quick Start
 
 ### Prerequisites
@@ -225,7 +230,7 @@ The service will start on `http://localhost:8080`
 
 ### Default Users
 
-After run see-admin endpoint, then you 'll have one default admin user and you can create another user using /users/create endpoint but allowed only for admin
+After running the `/see-admin` endpoint, a default admin user will be created. You can then create additional users using the `/users/create` endpoint, but this action is restricted to admin users only.
 
 | Username | Password | Role  |
 | -------- | -------- | ----- |
@@ -322,7 +327,7 @@ For customers with no transaction history, the system generates synthetic transa
 
 ### API Endpoints
 
-- **Calculate Ratings**: `POST /api/v1/customers/ratings?transactions_file=...`
+- **Calculate Ratings**: `POST /api/v1/customers/ratings?`
 - **Get Customer Rating**: `GET /api/v1/customers/ratings/:customerId`
 
 ## 🗄️ Database Schema
@@ -508,4 +513,4 @@ The sample data includes two intentional errors for testing:
 1. **Name Mismatch**: One customer has a name that doesn't match the canonical list
 2. **Invalid Account Number**: One customer has an account number with incorrect format
 
-Thank you
+#### Thank you
