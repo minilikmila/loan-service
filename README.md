@@ -85,6 +85,7 @@ The Salary Advance Loan Service enables organizations to validate customer data,
 
 | Method | Endpoint                         | Description                     | Auth |
 | ------ | -------------------------------- | ------------------------------- | ---- |
+| POST   | `/auth/seed-admin`               | seed admin for simple start     | ❌   |
 | POST   | `/auth/login`                    | User authentication             | ❌   |
 | GET    | `/health`                        | Service health check            | ❌   |
 | POST   | `/customers/validate`            | Validate customer data          | ✅   |
