@@ -103,11 +103,6 @@ db-connect:
 	@echo "Connecting to database..."
 	psql -h localhost -U postgres -d loan-service
 
-# Load sample data
-load-data:
-	@echo "Loading sample data..."
-	@echo "This would load the provided JSON/CSV files into the database"
-
 # Development setup
 dev-setup: install-tools deps generate-mocks
 	@echo "Development environment setup complete"

@@ -14,22 +14,89 @@ This project follows **Hexagonal Architecture** with the following layers:
 ### Project Structure
 
 ```
-loan-service/
-├── cmd/server/                 # Application entry point
+├── cmd/
+│   └── server/
+│       └── main.go                # Application entry point
 ├── internal/
-│   ├── domain/                 # Domain layer
-│   │   ├── entities/           # Business entities
-│   │   ├── ports/              # Interface definitions
-│   │   └── services/           # Domain services
-│   ├── application/            # Application layer
-│   │   └── services/           # Application services
-│   └── infrastructure/         # Infrastructure layer
-│       ├── adapters/           # Repository and service adapters
-│       ├── database/           # Database schema and queries
-│       └── handlers/           # HTTP handlers
-├── data/                       # Sample data files
-└── docs/                       # Documentation
+│   ├── application/
+│   │   └── services/
+│   │       └── auth_service.go    # Authentication business logic
+│   ├── domain/
+│   │   ├── entities/              # Core business entities
+│   │   ├── ports/                 # Interfaces for adapters
+│   │   ├── services/              # Domain services
+│   │   └── state/                 # Shared state/logging
+│   ├── glue/
+│   │   ├── middleware/            # HTTP middleware
+│   │   └── routing/               # HTTP routing
+│   └── infrastructure/
+│       ├── adapters/              # External system adapters
+│       ├── config/                # Configuration loading
+│       ├── database/              # DB access and migrations
+│       ├── encryption/            # Password hashing utilities
+│       ├── handlers/              # HTTP handlers
+│       ├── jwt/                   # JWT utilities
+│       └── logger/                # Logging setup
+├── data/
+│   ├── customers.json
+│   ├── sample_customers.csv
+│   └── transactions.json
+├── scripts/
+│   └── setup-db.sh                # DB setup script
+├── bin/                           # Compiled binaries
+├── .env.sample                    # Example environment config
+├── .env                           # Actual environment config (user-provided)
+├── Dockerfile
+├── docker-compose.yml
+├── Makefile
+├── go.mod / go.sum
+└── README.md
 ```
+
+The Salary Advance Loan Service enables organizations to validate customer data, authenticate users, and calculate customer ratings based on transaction history. It provides:
+
+- **JWT-based authentication** with role-based access (admin/uploader)
+- **Customer validation** against canonical data sources
+- **Transaction-based rating system** (1-10 scale)
+- **Security features**: rate limiting, bcrypt password hashing, and input validation
+- **RESTful API** for integration with frontend or other services
+
+---
+
+## 🏗️ Project Structure
+
+## 📚 Tech Stack
+
+| Component        | Technology              |
+| ---------------- | ----------------------- |
+| Language         | Go 1.21+                |
+| Framework        | Gin HTTP framework      |
+| Database         | PostgreSQL 12+          |
+| Authentication   | JWT with bcrypt         |
+| Code Generation  | SQLC                    |
+| Logging          | Zap                     |
+| Containerization | Docker & Docker Compose |
+
+---
+
+## 📡 API Overview
+
+**Base URL:** `http://localhost:8080/api/v1`
+
+| Method | Endpoint                         | Description                     | Auth |
+| ------ | -------------------------------- | ------------------------------- | ---- |
+| POST   | `/auth/login`                    | User authentication             | ❌   |
+| GET    | `/health`                        | Service health check            | ❌   |
+| POST   | `/customers/validate`            | Validate customer data          | ✅   |
+| POST   | `/customers/ratings`             | Calculate customer ratings      | ✅   |
+| GET    | `/customers/ratings/:id`         | Get customer rating             | ✅   |
+| GET    | `/customers/validation/:batchId` | Get validation results by batch | ✅   |
+| POST   | `/users/create`                  | Create new user (admin only)    | ✅   |
+
+**Note:**
+
+- Endpoints marked with ✅ require a valid JWT token in the `Authorization: Bearer <token>` header.
+- Role-based access: `admin` users have full access, `uploader` users are limited
 
 ## 🚀 Quick Start
 
@@ -39,6 +106,36 @@ loan-service/
 - PostgreSQL 12 or higher
 - sqlc (for database code generation)
 
+## ⚙️ Makefile Targets
+
+The `Makefile` provides convenient commands for development and deployment:
+
+| Target                     | Description                                      |
+| -------------------------- | ------------------------------------------------ |
+| `make help`                | Show all available targets                       |
+| `make deps`                | Download Go dependencies                         |
+| `make build`               | Build the application binary                     |
+| `make run`                 | Build and run the application                    |
+| `make test`                | Run all unit tests                               |
+| `make test-coverage`       | Run tests with coverage and generate HTML report |
+| `make clean`               | Remove build artifacts and coverage files        |
+| `make lint`                | Run code linter (golangci-lint)                  |
+| `make generate-mocks`      | Generate mock implementations for interfaces     |
+| `make docker-build`        | Build Docker image                               |
+| `make docker-run`          | Run Docker container                             |
+| `make install-tools`       | Install development tools (linter, mockgen)      |
+| `make db-setup`            | Run database setup script                        |
+| `make db-migrate`          | Run database migrations                          |
+| `make db-reset`            | Drop, recreate, and migrate the database         |
+| `make db-connect`          | Connect to the database via psql                 |
+| `make dev-setup`           | Install tools, dependencies, and generate mocks  |
+| `make prod-build`          | Production build for Linux (static binary)       |
+| `make docker-compose-up`   | Start all services with docker-compose           |
+| `make docker-compose-down` | Stop and remove all docker-compose services      |
+| `make docker-compose-logs` | Show logs for docker-compose services            |
+
+---
+
 ### Installation
 
 1. **Clone the repository**
@@ -46,6 +143,15 @@ loan-service/
    ```bash
    git clone <repository-url>
    cd loan-service
+
+   Rename .env.sample to .env and modify the values by your own.
+
+   AND then
+
+   make build
+
+   make db-setup - which is like migration for first start
+   make run - start the server
    ```
 
 2. **Install dependencies**
@@ -60,32 +166,37 @@ loan-service/
    go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
    ```
 
-4. **Generate database code**
+4. **Set up PostgreSQL database**
 
    ```bash
-   sqlc generate
-   ```
+   # Run migration in one
+   make db-setup
 
-5. **Set up PostgreSQL database**
+   OR
 
-   ```bash
    # Create database
    createdb loan_service
 
    # Run migrations
    psql -d loan_service -f internal/infrastructure/database/schema/001_initial_schema.sql
+
    ```
 
-6. **Set environment variables**
+5. **Set environment variables**
 
    ```bash
-   export DATABASE_URL="postgres://username:password@localhost:5432/loan_service?sslmode=disable"
-   export JWT_SECRET="your-secret-key-change-in-production"
-   export PORT="8080"
+   Rename .env.sample to .env and modify the content and values
    ```
 
-7. **Run the service**
+6. **Run the service**
+
    ```bash
+   # Use Binary
+   make build
+   make run
+   OR
+
+   # Direct usage
    go run cmd/server/main.go
    ```
 
@@ -99,17 +210,30 @@ The service will start on `http://localhost:8080`
 - **Password hashing** using bcrypt with salt
 - **Rate limiting** for login attempts (5 attempts before temporary lockout)
 - **Role-based access control** with two roles:
+
   - `admin`: Full access to all endpoints
   - `uploader`: Access to customer processing endpoints
 
+  ```
+  # Seed admin user
+   curl -X POST http://localhost:8080/api/v1/auth/seed-admin
+  ```
+
+```
+
+```
+
 ### Default Users
 
-The system comes with two default users:
+After run see-admin endpoint, then you 'll have one default admin user and you can create another user using /users/create endpoint but allowed only for admin
 
-| Username | Password    | Role     |
-| -------- | ----------- | -------- |
-| admin    | admin123    | admin    |
-| uploader | uploader123 | uploader |
+| Username | Password | Role  |
+| -------- | -------- | ----- |
+| admin    | admin123 | admin |
+
+```
+
+```
 
 ### Authentication Flow
 
@@ -123,6 +247,12 @@ The system comes with two default users:
    ```
 
 2. **Use token**: Include `Authorization: Bearer <token>` header in subsequent requests
+
+```
+Such as
+
+curl -H "Authorization: Bearer <token>" /api/v1/customers/validate
+```
 
 ## 📊 Data Validation
 
@@ -151,7 +281,7 @@ The service validates customer data through the following process:
 
 ### API Endpoints
 
-- **Process Validation**: `POST /api/v1/customers/validate?customers_file=...&sample_customers_file=...&transactions_file=...`
+- **Process Validation**: `POST /api/v1/customers/validate`
 - **Get Validation Results**: `GET /api/v1/customers/validation/:batchId`
 
 ## 📈 Customer Rating System
@@ -255,11 +385,15 @@ Authenticate user and get JWT token.
 {
   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   "user": {
-    "id": 1,
-    "username": "admin",
-    "role": "admin"
+    "id": "bf2cb353-4864-4fb9-832a-713888373b90",
+    "username": "user1",
+    "role": "admin",
+    "email": "amdin@gmail.com",
+    "is_active": true,
+    "createdAt": "2025-08-18T11:04:19.298559Z",
+    "updatedAt": "2025-08-18T11:04:19.298559Z"
   },
-  "expiresAt": 1735689600
+  "expiresAt": "2025-08-19T12:51:30.046367+03:00"
 }
 ```
 
@@ -271,7 +405,7 @@ Process customer validation from files.
 
 **Headers:** `Authorization: Bearer <token>`
 
-**Query Parameters:**
+**Query parameters or a request body should normally be provided, but for now I’m just reading from a directory that already contains those files. Since the client hasn’t provided them yet, this is only for testing the logic:**
 
 - `customers_file`: Path to customers.json
 - `sample_customers_file`: Path to sample_customers.csv
@@ -330,16 +464,6 @@ Calculate customer ratings.
 }
 ```
 
-## 🔧 Configuration
-
-### Environment Variables
-
-| Variable       | Default                                                                  | Description                |
-| -------------- | ------------------------------------------------------------------------ | -------------------------- |
-| `PORT`         | 8080                                                                     | Server port                |
-| `DATABASE_URL` | postgres://postgres:password@localhost:5432/loan_service?sslmode=disable | Database connection string |
-| `JWT_SECRET`   | your-secret-key-change-in-production                                     | JWT signing secret         |
-
 ## 🚨 Security Measures
 
 1. **Password Security**:
@@ -384,34 +508,4 @@ The sample data includes two intentional errors for testing:
 1. **Name Mismatch**: One customer has a name that doesn't match the canonical list
 2. **Invalid Account Number**: One customer has an account number with incorrect format
 
-## 🛠️ Development
-
-### Adding New Features
-
-1. **Domain Layer**: Add entities and domain services
-2. **Application Layer**: Add use cases and application services
-3. **Infrastructure Layer**: Add adapters for external dependencies
-4. **Web Layer**: Add HTTP handlers and routes
-
-### Database Changes
-
-1. **Add SQL migration** in `internal/infrastructure/database/schema/`
-2. **Add SQL queries** in `internal/infrastructure/database/queries/`
-3. **Generate code**: `sqlc generate`
-4. **Update adapters** to use new generated code
-
-## 📄 License
-
-This project is licensed under the MIT License.
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests
-5. Submit a pull request
-
-## 📞 Support
-
-For questions or support, please contact the development team.
+Thank you
