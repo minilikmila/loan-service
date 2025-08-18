@@ -55,7 +55,7 @@ This project follows **Hexagonal Architecture** with the following layers:
 
 The Salary Advance Loan Service enables organizations to validate customer data, authenticate users, and calculate customer ratings based on transaction history. It provides:
 
-- **JWT-based authentication** with role-based access (admin/uploader)
+- **JWT-based authentication** with role-based access (admin/uploader) and apply login attempt threshold
 - **Customer validation** against canonical data sources
 - **Transaction-based rating system** (1-10 scale)
 - **Security features**: rate limiting, bcrypt password hashing, and input validation
