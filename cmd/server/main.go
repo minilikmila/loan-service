@@ -77,11 +77,12 @@ func main() {
 
 	// Initialize middleware
 	authMiddleware := middleware.NewAuthMiddleware(jwtManager)
+	rateLimitMiddleware := middleware.NewRateLimitMiddleware(appConfig.RateLimit.Requests, appConfig.RateLimit.Window)
 
 	router := gin.Default()
 
 	// Setup router
-	routing.SetupRouter(router, authHandler, customerHandler, authMiddleware)
+	routing.SetupRouter(router, authHandler, customerHandler, authMiddleware, rateLimitMiddleware)
 
 	// Create HTTP server
 	server := &http.Server{

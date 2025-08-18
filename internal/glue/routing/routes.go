@@ -9,7 +9,7 @@ import (
 )
 
 // setupRouter sets up the HTTP router with all routes
-func SetupRouter(router *gin.Engine, authHandler *handlers.AuthHandler, customerHandler *handlers.CustomerHandler, authMiddleware *middleware.AuthMiddleware) *gin.Engine {
+func SetupRouter(router *gin.Engine, authHandler *handlers.AuthHandler, customerHandler *handlers.CustomerHandler, authMiddleware *middleware.AuthMiddleware, rateLimitMiddleware *middleware.RateLimitMiddleware) *gin.Engine {
 
 	router.Use(middleware.CorsMiddleware())
 	// API v1 group
@@ -38,6 +38,7 @@ func SetupRouter(router *gin.Engine, authHandler *handlers.AuthHandler, customer
 
 	// Protected routes (authentication required)
 	protected := v1.Group("")
+	protected.Use(rateLimitMiddleware.RateLimit())
 	protected.Use(authMiddleware.AuthRequired())
 	userRoutes := protected.Group("/users")
 	{
