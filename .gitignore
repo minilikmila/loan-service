@@ -13,3 +13,7 @@
 *.coverage
 
 *.out
+
+bin/
+build/
+dist/
