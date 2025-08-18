@@ -5,6 +5,7 @@ type ValidationResult struct {
 	RecordIndex      int       `json:"record_index"`
 	Verified         bool      `json:"verified"`
 	Errors           []string  `json:"errors"`
+	BatchID          string    `json:"batch_id"`
 	NormalizedRecord *Customer `json:"normalized_record,omitempty"`
 }
 

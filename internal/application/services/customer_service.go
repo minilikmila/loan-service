@@ -59,6 +59,7 @@ func (cs *CustomerService) ProcessCustomerValidation(
 
 	// Process each batch
 	for i, batch := range batches {
+
 		batchID := fmt.Sprintf("batch_%d", i+1)
 		validationBatch := cs.processBatch(batchID, batch, canonicalCustomers, transactions)
 		validationBatches = append(validationBatches, validationBatch)
@@ -83,6 +84,7 @@ func (cs *CustomerService) processBatch(
 	for i, customer := range customers {
 		result := cs.validationSvc.ValidateCustomer(customer, canonicalCustomers)
 		result.RecordIndex = i
+		result.BatchID = batchID
 
 		// Save validation result
 		if err := cs.customerRepo.SaveValidationResult(result); err != nil {

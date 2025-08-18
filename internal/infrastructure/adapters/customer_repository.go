@@ -106,7 +106,6 @@ func (cra *CustomerRepositoryAdapter) GetAllCustomers() ([]entities.Customer, er
 }
 
 // SaveValidationResult saves a validation result
-// SaveValidationResult saves a validation result
 func (cra *CustomerRepositoryAdapter) SaveValidationResult(result entities.ValidationResult) error {
 	ctx := context.Background()
 
@@ -131,7 +130,7 @@ func (cra *CustomerRepositoryAdapter) SaveValidationResult(result entities.Valid
 
 	// Prepare parameters for the database query
 	params := db.CreateValidationResultParams{
-		BatchID:          "batch_1", // This should be passed as a parameter
+		BatchID:          result.BatchID, // This should be passed as a parameter
 		RecordIndex:      int32(result.RecordIndex),
 		Verified:         result.Verified,
 		Errors:           errorsNullRawMessage, // Use the NullRawMessage for errors
