@@ -1,0 +1,235 @@
+package adapters
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"loan-service/internal/domain/entities"
+	"loan-service/internal/domain/ports"
+	db "loan-service/internal/infrastructure/database/generated"
+	"strconv"
+
+	"github.com/sqlc-dev/pqtype"
+)
+
+// CustomerRepositoryAdapter implements the CustomerRepository port
+type CustomerRepositoryAdapter struct {
+	db      *sql.DB
+	queries *db.Queries
+}
+
+// NewCustomerRepositoryAdapter creates a new customer repository adapter
+func NewCustomerRepositoryAdapter(dbConn *sql.DB) ports.CustomerRepository {
+	return &CustomerRepositoryAdapter{
+		db:      dbConn,
+		queries: db.New(dbConn),
+	}
+}
+
+// SaveCustomer saves a customer to the database
+func (cra *CustomerRepositoryAdapter) SaveCustomer(customer entities.Customer) error {
+	ctx := context.Background()
+
+	params := db.CreateCustomerParams{
+		CustomerName:    customer.CustomerName,
+		Mobile:          customer.Mobile,
+		AccountNo:       customer.AccountNo,
+		BranchName:      customer.BranchName,
+		ProductName:     customer.ProductName,
+		CustomerID:      customer.CustomerID,
+		BranchCode:      customer.BranchCode,
+		CustomerBalance: fmt.Sprintf("%.2f", customer.CustomerBalance),
+		CreatedAt:       sql.NullTime{Time: customer.CreatedAt, Valid: true},
+		UpdatedAt:       sql.NullTime{Time: customer.UpdatedAt, Valid: true},
+	}
+
+	_, err := cra.queries.CreateCustomer(ctx, params)
+	return err
+}
+
+// GetCustomerByAccountNo retrieves a customer by account number
+func (cra *CustomerRepositoryAdapter) GetCustomerByAccountNo(accountNo string) (*entities.Customer, error) {
+	ctx := context.Background()
+
+	customer, err := cra.queries.GetCustomerByAccountNo(ctx, accountNo)
+	if err != nil {
+		return nil, err
+	}
+
+	balance, _ := strconv.ParseFloat(customer.CustomerBalance, 64)
+
+	return &entities.Customer{
+		ID:              int(customer.ID),
+		CustomerName:    customer.CustomerName,
+		Mobile:          customer.Mobile,
+		AccountNo:       customer.AccountNo,
+		BranchName:      customer.BranchName,
+		ProductName:     customer.ProductName,
+		CustomerID:      customer.CustomerID,
+		BranchCode:      customer.BranchCode,
+		CustomerBalance: balance,
+		CreatedAt:       customer.CreatedAt.Time,
+		UpdatedAt:       customer.UpdatedAt.Time,
+	}, nil
+}
+
+// GetAllCustomers retrieves all customers
+func (cra *CustomerRepositoryAdapter) GetAllCustomers() ([]entities.Customer, error) {
+	ctx := context.Background()
+
+	customers, err := cra.queries.GetAllCustomers(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	var result []entities.Customer
+	for _, customer := range customers {
+		balance, _ := strconv.ParseFloat(customer.CustomerBalance, 64)
+
+		result = append(result, entities.Customer{
+			ID:              int(customer.ID),
+			CustomerName:    customer.CustomerName,
+			Mobile:          customer.Mobile,
+			AccountNo:       customer.AccountNo,
+			BranchName:      customer.BranchName,
+			ProductName:     customer.ProductName,
+			CustomerID:      customer.CustomerID,
+			BranchCode:      customer.BranchCode,
+			CustomerBalance: balance,
+			CreatedAt:       customer.CreatedAt.Time,
+			UpdatedAt:       customer.UpdatedAt.Time,
+		})
+	}
+
+	return result, nil
+}
+
+// SaveValidationResult saves a validation result
+// SaveValidationResult saves a validation result
+func (cra *CustomerRepositoryAdapter) SaveValidationResult(result entities.ValidationResult) error {
+	ctx := context.Background()
+
+	// Marshal errors to JSON
+	errorsJSON, err := json.Marshal(result.Errors)
+	if err != nil {
+		return fmt.Errorf("failed to marshal errors: %w", err)
+	}
+
+	// Create NullRawMessage for errors
+	errorsNullRawMessage := pqtype.NullRawMessage{RawMessage: errorsJSON, Valid: true}
+
+	// Create NullRawMessage for normalized record
+	var normalizedRecordJSON pqtype.NullRawMessage
+	if result.NormalizedRecord != nil {
+		normalizedRecordData, err := json.Marshal(result.NormalizedRecord)
+		if err != nil {
+			return fmt.Errorf("failed to marshal normalized record: %w", err)
+		}
+		normalizedRecordJSON = pqtype.NullRawMessage{RawMessage: normalizedRecordData, Valid: true}
+	}
+
+	// Prepare parameters for the database query
+	params := db.CreateValidationResultParams{
+		BatchID:          "batch_1", // This should be passed as a parameter
+		RecordIndex:      int32(result.RecordIndex),
+		Verified:         result.Verified,
+		Errors:           errorsNullRawMessage, // Use the NullRawMessage for errors
+		NormalizedRecord: normalizedRecordJSON, // Use the NullRawMessage for normalized record
+	}
+
+	// Execute the query
+	_, err = cra.queries.CreateValidationResult(ctx, params)
+	return err
+}
+
+// GetValidationResults retrieves validation results for a batch
+func (cra *CustomerRepositoryAdapter) GetValidationResults(batchID string) ([]entities.ValidationResult, error) {
+	ctx := context.Background()
+
+	results, err := cra.queries.GetValidationResults(ctx, batchID)
+	if err != nil {
+		return nil, err
+	}
+
+	var validationResults []entities.ValidationResult
+	for _, result := range results {
+		var errors []string
+		if result.Errors.RawMessage != nil {
+			if err := json.Unmarshal(result.Errors.RawMessage, &errors); err != nil {
+				return nil, fmt.Errorf("failed to unmarshal errors: %w", err)
+			}
+		}
+
+		var normalizedRecord *entities.Customer
+		if result.NormalizedRecord.RawMessage != nil {
+			normalizedRecord = &entities.Customer{}
+			if err := json.Unmarshal(result.NormalizedRecord.RawMessage, normalizedRecord); err != nil {
+				return nil, fmt.Errorf("failed to unmarshal normalized record: %w", err)
+			}
+		}
+
+		validationResults = append(validationResults, entities.ValidationResult{
+			RecordIndex:      int(result.RecordIndex),
+			Verified:         result.Verified,
+			Errors:           errors,
+			NormalizedRecord: normalizedRecord,
+		})
+	}
+
+	return validationResults, nil
+}
+
+// SaveCustomerRating saves a customer rating
+func (cra *CustomerRepositoryAdapter) SaveCustomerRating(rating entities.CustomerRating) error {
+	ctx := context.Background()
+
+	breakdownJSON, err := json.Marshal(rating.Breakdown)
+	if err != nil {
+		return fmt.Errorf("failed to marshal breakdown: %w", err)
+	}
+
+	params := db.CreateCustomerRatingParams{
+		CustomerID:       rating.CustomerID,
+		CustomerName:     rating.CustomerName,
+		Rating:           fmt.Sprintf("%.2f", rating.Rating),
+		TransactionCount: int32(rating.TransactionCount),
+		TotalVolume:      fmt.Sprintf("%.2f", rating.TotalVolume),
+		DurationDays:     int32(rating.DurationDays),
+		StabilityScore:   fmt.Sprintf("%.2f", rating.StabilityScore),
+		Breakdown:        breakdownJSON,
+	}
+
+	_, err = cra.queries.CreateCustomerRating(ctx, params)
+	return err
+}
+
+// GetCustomerRating retrieves a customer rating
+func (cra *CustomerRepositoryAdapter) GetCustomerRating(customerID string) (*entities.CustomerRating, error) {
+	ctx := context.Background()
+
+	rating, err := cra.queries.GetCustomerRating(ctx, customerID)
+	if err != nil {
+		return nil, err
+	}
+
+	var breakdown entities.RatingBreakdown
+	if err := json.Unmarshal(rating.Breakdown, &breakdown); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal breakdown: %w", err)
+	}
+
+	ratingValue, _ := strconv.ParseFloat(rating.Rating, 64)
+	totalVolume, _ := strconv.ParseFloat(rating.TotalVolume, 64)
+	stabilityScore, _ := strconv.ParseFloat(rating.StabilityScore, 64)
+
+	return &entities.CustomerRating{
+		CustomerID:       rating.CustomerID,
+		CustomerName:     rating.CustomerName,
+		Rating:           ratingValue,
+		TransactionCount: int(rating.TransactionCount),
+		TotalVolume:      totalVolume,
+		DurationDays:     int(rating.DurationDays),
+		StabilityScore:   stabilityScore,
+		Breakdown:        breakdown,
+	}, nil
+}
