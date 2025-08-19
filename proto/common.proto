@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package common;
+
+option go_package = "loan-service/proto/common";
+
+// Common service interface for all microservices
+service CommonService {
+  // Health check for all services
+  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
+  
+  // Get service metadata
+  rpc GetServiceInfo(GetServiceInfoRequest) returns (GetServiceInfoResponse);
+}
+
+// HealthCheckRequest represents a health check request
+message HealthCheckRequest {
+  string service_name = 1;
+}
+
+// HealthCheckResponse represents a health check response
+message HealthCheckResponse {
+  string status = 1;
+  string timestamp = 2;
+  string service_name = 3;
+  string version = 4;
+  map<string, string> metadata = 5;
+}
+
+// GetServiceInfoRequest represents a request for service information
+message GetServiceInfoRequest {}
+
+// GetServiceInfoResponse represents service information
+message GetServiceInfoResponse {
+  string service_name = 1;
+  string version = 2;
+  string description = 3;
+  repeated string endpoints = 4;
+  map<string, string> capabilities = 5;
+}
+
+// Error represents a common error structure
+message Error {
+  string code = 1;
+  string message = 2;
+  string details = 3;
+  string timestamp = 4;
+}
+
+// Pagination represents common pagination parameters
+message Pagination {
+  int32 page = 1;
+  int32 page_size = 2;
+  int32 total = 3;
+  bool has_next = 4;
+  bool has_prev = 5;
+}
+
+// Response represents a common response wrapper
+message Response {
+  bool success = 1;
+  string message = 2;
+  Error error = 3;
+  map<string, string> metadata = 4;
+}

@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package service_registry;
+
+option go_package = "loan-service/proto/service_registry";
+
+// Service registry for managing microservice connections
+service ServiceRegistry {
+  // Register a service
+  rpc RegisterService(RegisterServiceRequest) returns (RegisterServiceResponse);
+  
+  // Unregister a service
+  rpc UnregisterService(UnregisterServiceRequest) returns (UnregisterServiceResponse);
+  
+  // Get service information
+  rpc GetService(GetServiceRequest) returns (GetServiceResponse);
+  
+  // List all services
+  rpc ListServices(ListServicesRequest) returns (ListServicesResponse);
+  
+  // Health check for service registry
+  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
+}
+
+// RegisterServiceRequest represents a service registration request
+message RegisterServiceRequest {
+  ServiceInfo service = 1;
+}
+
+// RegisterServiceResponse represents a service registration response
+message RegisterServiceResponse {
+  bool success = 1;
+  string service_id = 2;
+  string error = 3;
+}
+
+// UnregisterServiceRequest represents a service unregistration request
+message UnregisterServiceRequest {
+  string service_id = 1;
+}
+
+// UnregisterServiceResponse represents a service unregistration response
+message UnregisterServiceResponse {
+  bool success = 1;
+  string error = 2;
+}
+
+// GetServiceRequest represents a request to get service information
+message GetServiceRequest {
+  string service_name = 1;
+}
+
+// GetServiceResponse represents a response with service information
+message GetServiceResponse {
+  ServiceInfo service = 1;
+  string error = 2;
+}
+
+// ListServicesRequest represents a request to list all services
+message ListServicesRequest {
+  string filter = 1;
+}
+
+// ListServicesResponse represents a response with list of services
+message ListServicesResponse {
+  repeated ServiceInfo services = 1;
+  string error = 2;
+}
+
+// HealthCheckRequest represents a health check request
+message HealthCheckRequest {}
+
+// HealthCheckResponse represents a health check response
+message HealthCheckResponse {
+  string status = 1;
+  string timestamp = 2;
+}
+
+// ServiceInfo represents information about a service
+message ServiceInfo {
+  string service_id = 1;
+  string service_name = 2;
+  string version = 3;
+  string host = 4;
+  int32 port = 5;
+  string protocol = 6;
+  repeated string endpoints = 7;
+  map<string, string> metadata = 8;
+  string status = 9;
+  string last_heartbeat = 10;
+  string registered_at = 11;
+}

@@ -188,3 +188,24 @@ health:
 # Quick development cycle
 dev: format lint test build
 	@echo "Development cycle complete!"
+
+# Generate protobuf code
+proto-generate:
+	@echo "Generating protobuf code..."
+	protoc --go_out=. --go_opt=paths=source_relative \
+		--go-grpc_out=. --go-grpc_opt=paths=source_relative \
+		proto/*.proto
+
+# Install protobuf tools
+install-proto-tools:
+	@echo "Installing protobuf tools..."
+	go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
+	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
+
+# Generate all code (protobuf + sqlc)
+generate-all: proto-generate db-generate
+	@echo "All code generation complete!"
+
+# Development setup with protobuf
+dev-setup: install-tools install-proto-tools deps generate-all
+	@echo "Development environment setup complete!"
