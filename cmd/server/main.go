@@ -12,7 +12,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	_ "github.com/lib/pq"
-	"go.uber.org/zap"
 
 	appServices "loan-service/internal/application/services"
 	domainServices "loan-service/internal/domain/services"
@@ -27,12 +26,17 @@ import (
 	"loan-service/internal/infrastructure/logger"
 )
 
-func main() {
+const (
+	shutdownTimeout = 30 * time.Second
+	defaultPort     = "8080"
+	defaultHost     = "localhost"
+)
 
+func main() {
 	// Load configuration using centralized config loader
 	appConfig, err := config.Load()
 	if err != nil {
-		// logger.Fatal("Failed to load configuration", zap.Error(err))
+		log.Fatalf("Failed to load configuration: %v", err)
 	}
 
 	// Initialize logger
@@ -43,14 +47,14 @@ func main() {
 	defer zapLogger.Sync()
 
 	// Create a logger adapter that implements state.Logger
-	appLogger := &loggerAdapter{logger: zapLogger.Logger}
+	appLogger := logger.NewLoggerAdapter(zapLogger.Logger)
 
 	appLogger.Info("Starting Salary Advance Loan Service")
 
 	// Initialize database
 	db, err := postgres.NewConnection(&appConfig.Database)
 	if err != nil {
-		// appLogger.Error("Failed to connect to database", "error", err.Error())
+		appLogger.Error("Failed to connect to database", "error", err.Error())
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 	defer db.Close()
@@ -107,7 +111,7 @@ func main() {
 	appLogger.Info("Shutting down server...")
 
 	// Create a deadline for server shutdown
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 
 	// Attempt graceful shutdown
@@ -117,39 +121,4 @@ func main() {
 	}
 
 	appLogger.Info("Server exited")
-}
-
-// loggerAdapter adapts zap.Logger to state.Logger interface
-type loggerAdapter struct {
-	logger *zap.Logger
-}
-
-func (l *loggerAdapter) Info(msg string, fields ...interface{}) {
-	l.logger.Info(msg, l.convertFields(fields)...)
-}
-
-func (l *loggerAdapter) Warn(msg string, fields ...interface{}) {
-	l.logger.Warn(msg, l.convertFields(fields)...)
-}
-
-func (l *loggerAdapter) Error(msg string, fields ...interface{}) {
-	l.logger.Error(msg, l.convertFields(fields)...)
-}
-
-func (l *loggerAdapter) Fatal(msg string, fields ...interface{}) {
-	l.logger.Fatal(msg, l.convertFields(fields)...)
-}
-
-func (l *loggerAdapter) convertFields(fields []interface{}) []zap.Field {
-	if len(fields) == 0 {
-		return nil
-	}
-
-	var zapFields []zap.Field
-	for i := 0; i < len(fields); i += 2 {
-		if i+1 < len(fields) {
-			zapFields = append(zapFields, zap.Any(fmt.Sprintf("%v", fields[i]), fields[i+1]))
-		}
-	}
-	return zapFields
 }

@@ -66,19 +66,25 @@ func (rs *RatingService) filterTransactionsForCustomer(accountNo string, transac
 // generateSyntheticTransactions generates synthetic transactions for customers with no history
 func (rs *RatingService) generateSyntheticTransactions(customer entities.Customer) []entities.Transaction {
 	var transactions []entities.Transaction
-	baseBalance := customer.CustomerBalance
+	currentBalance := customer.CustomerBalance
 
 	// Generate 3-5 synthetic transactions over the last 6 months
 	numTransactions := 3 + (int(customer.CustomerBalance) % 3) // 3-5 transactions
 
 	for i := 0; i < numTransactions; i++ {
-		// Calculate transaction amount (5-15% of balance)
-		percentage := 0.05 + (float64(i) * 0.02) // 5%, 7%, 9%, 11%, 13%
-		amount := baseBalance * percentage
+		// Calculate transaction amount (5-15% of balance, but ensure no negative balance)
+		percentage := entities.MinTransactionAmount + (float64(i) * 0.02) // 5%, 7%, 9%, 11%, 13%
+		amount := currentBalance * percentage
+
+		// Ensure we don't go below 20% of original balance
+		maxAmount := currentBalance * 0.8
+		if amount > maxAmount {
+			amount = maxAmount
+		}
 
 		// Ensure we don't go negative
-		if amount > baseBalance*0.8 {
-			amount = baseBalance * 0.8
+		if amount > currentBalance {
+			amount = currentBalance * 0.1 // Use 10% if balance is too low
 		}
 
 		// Create transaction
@@ -96,7 +102,7 @@ func (rs *RatingService) generateSyntheticTransactions(customer entities.Custome
 		}
 
 		transactions = append(transactions, transaction)
-		baseBalance -= amount
+		currentBalance -= amount
 	}
 
 	return transactions
@@ -105,10 +111,10 @@ func (rs *RatingService) generateSyntheticTransactions(customer entities.Custome
 // calculateCountScore calculates score based on number of transactions
 func (rs *RatingService) calculateCountScore(count int) float64 {
 	// Score based on transaction count: 0-5 transactions = 1-5 points, 5+ = 5 points
-	if count >= 5 {
+	if count >= entities.MaxTransactionCount {
 		return 5.0
 	}
-	return float64(count)
+	return math.Max(entities.MinRating, float64(count))
 }
 
 // calculateVolumeScore calculates score based on total transaction volume
@@ -116,10 +122,10 @@ func (rs *RatingService) calculateVolumeScore(transactions []entities.Transactio
 	totalVolume := rs.calculateTotalVolume(transactions)
 
 	// Score based on volume: 0-100k = 1-3 points, 100k-500k = 3-4 points, 500k+ = 4-5 points
-	if totalVolume >= 500000 {
+	if totalVolume >= entities.HighTransactionVolume {
 		return 5.0
-	} else if totalVolume >= 100000 {
-		return 3.0 + (totalVolume-100000)/200000 // 3-4 points
+	} else if totalVolume >= entities.MaxTransactionVolume {
+		return 3.0 + (totalVolume-entities.MaxTransactionVolume)/200000 // 3-4 points
 	} else {
 		return 1.0 + (totalVolume / 50000) // 1-3 points
 	}
@@ -130,12 +136,12 @@ func (rs *RatingService) calculateDurationScore(transactions []entities.Transact
 	durationDays := rs.calculateDurationDays(transactions)
 
 	// Score based on duration: 0-30 days = 1 point, 30-90 days = 2 points, 90-180 days = 3 points, 180+ days = 4-5 points
-	if durationDays >= 180 {
+	if durationDays >= entities.LongDurationDays {
 		return 5.0
-	} else if durationDays >= 90 {
-		return 3.0 + float64(durationDays-90)/90 // 3-4 points
-	} else if durationDays >= 30 {
-		return 2.0 + float64(durationDays-30)/60 // 2-3 points
+	} else if durationDays >= entities.MediumDurationDays {
+		return 3.0 + float64(durationDays-entities.MediumDurationDays)/90 // 3-4 points
+	} else if durationDays >= entities.ShortDurationDays {
+		return 2.0 + float64(durationDays-entities.ShortDurationDays)/60 // 2-3 points
 	} else {
 		return 1.0
 	}
@@ -177,17 +183,20 @@ func (rs *RatingService) calculateStabilityScore(transactions []entities.Transac
 	} else if cv <= 0.3 {
 		return 5.0 - (cv-0.1)*10 // 5-3 points
 	} else {
-		return math.Max(1.0, 3.0-(cv-0.3)*5) // 3-1 points
+		return math.Max(entities.MinRating, 3.0-(cv-0.3)*5) // 3-1 points
 	}
 }
 
 // calculateWeightedRating calculates the final weighted rating
 func (rs *RatingService) calculateWeightedRating(countScore, volumeScore, durationScore, stabilityScore float64) float64 {
-	// Weighted average: count(25%), volume(30%), duration(25%), stability(20%)
-	weightedSum := countScore*0.25 + volumeScore*0.30 + durationScore*0.25 + stabilityScore*0.20
+	// Weighted average using constants from the constants file
+	weightedSum := countScore*entities.TransactionCountWeight +
+		volumeScore*entities.TransactionVolumeWeight +
+		durationScore*entities.TransactionDurationWeight +
+		stabilityScore*entities.BalanceStabilityWeight
 
 	// Scale to 1-10 range
-	return math.Max(1.0, math.Min(10.0, weightedSum*2))
+	return math.Max(entities.MinRating, math.Min(entities.MaxRating, weightedSum*2))
 }
 
 // Helper functions

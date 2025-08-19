@@ -15,4 +15,13 @@ type FileService interface {
 
 	// WriteValidationResults writes validation results to a file
 	WriteValidationResults(results []entities.ValidationBatch, filePath string) error
+
+	// WriteCustomerRatings writes customer ratings to a file
+	WriteCustomerRatings(filePath string, ratings []entities.CustomerRating) error
+
+	// ValidateFileExists checks if a file exists and is readable
+	ValidateFileExists(filePath string) error
+
+	// GetFileSize returns the size of a file in bytes
+	GetFileSize(filePath string) (int64, error)
 }

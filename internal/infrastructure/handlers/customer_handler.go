@@ -26,9 +26,9 @@ func NewCustomerHandler(customerService *services.CustomerService, logger state.
 func (ch *CustomerHandler) ProcessValidation(c *gin.Context) {
 	ch.logger.Info("Processing customer validation")
 	// Get file paths from request body or query parameters
-	customersFile := "data/customers.json"             // c.Query("customers_file")
-	sampleCustomersFile := "data/sample_customers.csv" // c.Query("sample_customers_file")
-	transactionsFile := "data/transactions.json"       // c.Query("transactions_file")
+	customersFile := "data/customers.json"                         // c.Query("customers_file")
+	sampleCustomersFile := "data/sample_customers_with_errors.csv" // c.Query("sample_customers_file")
+	transactionsFile := "data/transactions.json"                   // c.Query("transactions_file")
 
 	if customersFile == "" || sampleCustomersFile == "" || transactionsFile == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "All file paths are required"})

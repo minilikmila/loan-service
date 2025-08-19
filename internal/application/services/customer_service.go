@@ -8,6 +8,13 @@ import (
 	"time"
 )
 
+const (
+	// BatchSize defines the number of customers to process in each batch
+	BatchSize = 10
+	// DefaultBatchIDPrefix is the prefix for batch IDs
+	DefaultBatchIDPrefix = "batch_"
+)
+
 // CustomerService handles customer-related business logic
 type CustomerService struct {
 	customerRepo  ports.CustomerRepository
@@ -37,6 +44,17 @@ func (cs *CustomerService) ProcessCustomerValidation(
 	sampleCustomersFilePath string,
 	transactionsFilePath string,
 ) ([]entities.ValidationBatch, error) {
+	// Validate that all required files exist
+	if err := cs.fileService.ValidateFileExists(customersFilePath); err != nil {
+		return nil, fmt.Errorf("customers file validation failed: %w", err)
+	}
+	if err := cs.fileService.ValidateFileExists(sampleCustomersFilePath); err != nil {
+		return nil, fmt.Errorf("sample customers file validation failed: %w", err)
+	}
+	if err := cs.fileService.ValidateFileExists(transactionsFilePath); err != nil {
+		return nil, fmt.Errorf("transactions file validation failed: %w", err)
+	}
+
 	// Read data files
 	canonicalCustomers, err := cs.fileService.ReadCustomersFromJSON(customersFilePath)
 	if err != nil {
@@ -54,13 +72,12 @@ func (cs *CustomerService) ProcessCustomerValidation(
 	}
 
 	// Create batches
-	batches := cs.validationSvc.CreateBatches(sampleCustomers, 10)
+	batches := cs.validationSvc.CreateBatches(sampleCustomers, BatchSize)
 	var validationBatches []entities.ValidationBatch
 
 	// Process each batch
 	for i, batch := range batches {
-
-		batchID := fmt.Sprintf("batch_%d", i+1)
+		batchID := fmt.Sprintf("%s%d", DefaultBatchIDPrefix, i+1)
 		validationBatch := cs.processBatch(batchID, batch, canonicalCustomers, transactions)
 		validationBatches = append(validationBatches, validationBatch)
 	}
@@ -75,21 +92,20 @@ func (cs *CustomerService) processBatch(
 	canonicalCustomers []entities.Customer,
 	transactions []entities.Transaction,
 ) entities.ValidationBatch {
-	var results []entities.ValidationResult
-	validCount := 0
-	invalidCount := 0
-	var errorDetails string
+	// Use the new validation service method for batch validation
+	validationBatch := cs.validationSvc.ValidateBatch(customers, canonicalCustomers)
+	validationBatch.BatchID = batchID
 
-	// Validate each customer in the batch
-	for i, customer := range customers {
-		result := cs.validationSvc.ValidateCustomer(customer, canonicalCustomers)
-		result.RecordIndex = i
+	// Save validation results and verified customers to database
+	for i, result := range validationBatch.Results {
+		// Set the batch ID and record index
 		result.BatchID = batchID
+		result.RecordIndex = i
 
 		// Save validation result
 		if err := cs.customerRepo.SaveValidationResult(result); err != nil {
 			// Log error but continue processing
-			fmt.Printf("Failed to save validation result: %v\n", err)
+			fmt.Printf("Failed to save validation result for batch %s, record %d: %v\n", batchID, i, err)
 		}
 
 		// Save verified customers to database
@@ -99,33 +115,21 @@ func (cs *CustomerService) processBatch(
 			customer.UpdatedAt = time.Now()
 
 			if err := cs.customerRepo.SaveCustomer(customer); err != nil {
-				fmt.Printf("Failed to save customer: %v\n", err)
-			} else {
-				validCount++
-			}
-		} else {
-			invalidCount++
-			if errorDetails == "" {
-				errorDetails = fmt.Sprintf("Batch contains invalid records: %s", result.Errors[0])
+				fmt.Printf("Failed to save customer %s from batch %s: %v\n", customer.CustomerID, batchID, err)
 			}
 		}
-
-		results = append(results, result)
 	}
 
-	return entities.ValidationBatch{
-		BatchID:        batchID,
-		TotalRecords:   len(customers),
-		ValidRecords:   validCount,
-		InvalidRecords: invalidCount,
-		Results:        results,
-		HasErrors:      invalidCount > 0,
-		ErrorDetails:   errorDetails,
-	}
+	return validationBatch
 }
 
 // CalculateCustomerRatings calculates ratings for all customers
 func (cs *CustomerService) CalculateCustomerRatings(transactionsFilePath string) ([]entities.CustomerRating, error) {
+	// Validate transactions file exists
+	if err := cs.fileService.ValidateFileExists(transactionsFilePath); err != nil {
+		return nil, fmt.Errorf("transactions file validation failed: %w", err)
+	}
+
 	// Get all customers from database
 	customers, err := cs.customerRepo.GetAllCustomers()
 	if err != nil {
@@ -163,4 +167,17 @@ func (cs *CustomerService) GetCustomerRating(customerID string) (*entities.Custo
 // GetValidationResults retrieves validation results for a batch
 func (cs *CustomerService) GetValidationResults(batchID string) ([]entities.ValidationResult, error) {
 	return cs.customerRepo.GetValidationResults(batchID)
+}
+
+// GetValidationSummary provides a summary of all validation batches
+func (cs *CustomerService) GetValidationSummary() (map[string]interface{}, error) {
+	// This would typically query the database for summary statistics
+	// For now, return a placeholder implementation
+	return map[string]interface{}{
+		"total_batches_processed": 0,
+		"total_records_processed": 0,
+		"total_valid_records":     0,
+		"total_invalid_records":   0,
+		"validation_success_rate": 0.0,
+	}, nil
 }

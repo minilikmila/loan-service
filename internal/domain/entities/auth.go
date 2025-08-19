@@ -45,12 +45,6 @@ type Claims struct {
 	Role     string `json:"role"`
 }
 
-// UserRole represents user roles
-const (
-	RoleAdmin    = "admin"
-	RoleUploader = "uploader"
-)
-
 type RefreshTokenRequest struct {
 	RefreshToken string `json:"refresh_token" binding:"required"`
 }
